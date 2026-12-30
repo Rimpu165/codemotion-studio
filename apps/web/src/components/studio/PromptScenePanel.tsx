@@ -18,6 +18,8 @@ interface PromptScenePanelProps {
   onNewDurationMsChange: (ms: number) => void;
   onAddScene: () => void;
   addingScene: boolean;
+  onGeneratePlan: () => void;
+  generatingPlan: boolean;
 }
 
 const ENGINE_BADGE: Record<EngineType, string> = {
@@ -40,6 +42,8 @@ export function PromptScenePanel({
   onNewDurationMsChange,
   onAddScene,
   addingScene,
+  onGeneratePlan,
+  generatingPlan,
 }: PromptScenePanelProps) {
   return (
     <section className="flex w-full shrink-0 flex-col border-b border-studio-border bg-studio-panel lg:w-72 lg:border-b-0 lg:border-r">
@@ -48,8 +52,8 @@ export function PromptScenePanel({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
             Prompt &amp; Style
           </h2>
-          <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-            AI in M10
+          <span className="rounded bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+            AI Ready
           </span>
         </div>
         <textarea
@@ -75,6 +79,14 @@ export function PromptScenePanel({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          disabled={generatingPlan || prompt.trim().length < 3}
+          onClick={onGeneratePlan}
+          className="w-full rounded-lg bg-studio-accent px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {generatingPlan ? "Generating Plan…" : "Generate Scene Plan"}
+        </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col p-4">

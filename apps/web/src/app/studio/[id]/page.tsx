@@ -1,6 +1,12 @@
 "use client";
 
-import type { EngineType, Project, ProjectWithScenesResponse, Scene } from "@codemotion/shared";
+import type {
+  EngineType,
+  Project,
+  ProjectWithScenesResponse,
+  Scene,
+  ScenePlanResponse,
+} from "@codemotion/shared";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -41,6 +47,7 @@ function StudioWorkspaceContent() {
   const [newEngine, setNewEngine] = useState<EngineType>("ascii");
   const [newDurationMs, setNewDurationMs] = useState(5000);
   const [addingScene, setAddingScene] = useState(false);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
 
   const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
   const [codeDraft, setCodeDraft] = useState("");
@@ -181,6 +188,59 @@ function StudioWorkspaceContent() {
     }
   };
 
+  const handleGeneratePlan = async () => {
+    if (!project || prompt.trim().length < 3) return;
+    setGeneratingPlan(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const plan = await apiRequest<ScenePlanResponse>("/api/ai/scene-plan", {
+        method: "POST",
+        body: {
+          prompt: prompt.trim(),
+          mood: mood as "romantic" | "sad" | "dreamy" | "cyber" | "developer",
+          projectId: project.id,
+        },
+      });
+
+      const createdScenes: Scene[] = [];
+      let latestDuration = project.durationMs;
+      for (const shot of plan.shots) {
+        const res = await apiRequest<{ scene: Scene; durationMs: number }>(
+          `/api/projects/${project.id}/scenes`,
+          {
+            method: "POST",
+            body: {
+              engineType: shot.engineType,
+              durationMs: shot.durationMs,
+              sceneSpec: shot.sceneSpec,
+            },
+          },
+        );
+        createdScenes.push(res.scene);
+        latestDuration = res.durationMs;
+      }
+
+      if (createdScenes.length > 0) {
+        setScenes((prev) => [...prev, ...createdScenes]);
+        setProject((prev) => (prev ? { ...prev, durationMs: latestDuration } : prev));
+        const first = createdScenes[0]!;
+        setSelectedSceneId(first.id);
+        setCodeDraft(first.codeSnapshot || JSON.stringify(first.sceneSpec, null, 2));
+        setCurrentTimeMs(0);
+      }
+
+      const warningText = plan.warnings.length > 0 ? ` (${plan.warnings[0]})` : "";
+      setNotice(
+        `Generated ${createdScenes.length} scene(s) via ${plan.provider} [${plan.model}]${warningText}`,
+      );
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not generate scene plan.");
+    } finally {
+      setGeneratingPlan(false);
+    }
+  };
+
   const handleSaveCode = async () => {
     if (!selectedScene) return;
     setError(null);
@@ -301,6 +361,8 @@ function StudioWorkspaceContent() {
               onNewDurationMsChange={setNewDurationMs}
               onAddScene={() => void handleAddScene()}
               addingScene={addingScene}
+              onGeneratePlan={() => void handleGeneratePlan()}
+              generatingPlan={generatingPlan}
             />
             <CodeEditorPanel
               scene={selectedScene}

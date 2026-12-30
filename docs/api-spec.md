@@ -50,13 +50,13 @@
 | `PATCH`  | `/api/scenes/:id`                  | Update scene & bump codeVersion if edited | `200`, `400`, `401`, `403`, `404` |
 | `DELETE` | `/api/scenes/:id`                  | Delete scene & re-index remaining scenes  | `200`, `400`, `401`, `403`, `404` |
 | `POST`   | `/api/scenes/:id/duplicate`        | Duplicate scene directly after original   | `201`, `400`, `401`, `403`, `404` |
+| `POST`   | `/api/ai/scene-plan`               | Convert prompt to validated SceneSpec     | `200`, `400`, `401`, `403`, `404` |
 
 ## Planned Endpoints (FRS §8)
 
-| Milestone | Method | Endpoint                     | Purpose                                 |
-| --------- | ------ | ---------------------------- | --------------------------------------- |
-| M10       | `POST` | `/api/ai/scene-plan`         | Convert prompt to validated `SceneSpec` |
-| M16       | `POST` | `/api/assets/upload-url`     | Create controlled upload URL            |
+| Milestone | Method | Endpoint                     | Purpose                              |
+| --------- | ------ | ---------------------------- | ------------------------------------ |
+| M16       | `POST` | `/api/assets/upload-url`     | Create controlled upload URL         |
 | M16       | `GET`  | `/api/assets`                | List current user's assets              |
 | M14       | `POST` | `/api/projects/:id/render`   | Queue background render job             |
 | M14       | `GET`  | `/api/render-jobs/:id`       | Get render status/progress              |
