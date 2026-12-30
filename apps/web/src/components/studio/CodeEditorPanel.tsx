@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { SceneValidationIssue } from "@codemotion/scene-schema";
 import type { Scene } from "@codemotion/shared";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -22,6 +23,10 @@ interface CodeEditorPanelProps {
   saving: boolean;
   onSave: () => void;
   onReset: () => void;
+  validationIssues?: SceneValidationIssue[];
+  syntaxError?: string | null;
+  historyCount?: number;
+  onRestorePrevious?: () => void;
 }
 
 export function CodeEditorPanel({
@@ -34,7 +39,13 @@ export function CodeEditorPanel({
   saving,
   onSave,
   onReset,
+  validationIssues = [],
+  syntaxError = null,
+  historyCount = 0,
+  onRestorePrevious,
 }: CodeEditorPanelProps) {
+  const hasErrors = Boolean(syntaxError) || validationIssues.length > 0;
+
   return (
     <section className="flex min-h-[280px] min-w-0 flex-1 flex-col border-b border-studio-border bg-zinc-950 lg:border-b-0 lg:border-r">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-studio-border bg-studio-panel px-3 py-2">
@@ -47,12 +58,32 @@ export function CodeEditorPanel({
           ) : (
             <span className="font-mono text-[10px] text-zinc-500">no scene selected</span>
           )}
+          {scene && !hasErrors && (
+            <span className="rounded bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+              Live Sync
+            </span>
+          )}
+          {hasErrors && (
+            <span className="rounded bg-red-950/60 px-1.5 py-0.5 font-mono text-[10px] text-red-300">
+              Invalid
+            </span>
+          )}
           {isDirty && (
             <span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved code changes" />
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
+          {historyCount > 0 && onRestorePrevious && (
+            <button
+              type="button"
+              onClick={onRestorePrevious}
+              className="rounded border border-studio-border px-2 py-1 font-mono text-[10px] text-zinc-400 transition hover:text-zinc-200"
+              title="Revert to previous saved snapshot"
+            >
+              Undo Save ({historyCount})
+            </button>
+          )}
           <button
             type="button"
             disabled={!scene}
@@ -71,7 +102,7 @@ export function CodeEditorPanel({
           </button>
           <button
             type="button"
-            disabled={!scene || !isDirty || saving}
+            disabled={!scene || !isDirty || saving || hasErrors}
             onClick={onSave}
             className="rounded bg-studio-accent px-2.5 py-1 text-[10px] font-semibold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-40"
           >
@@ -79,6 +110,20 @@ export function CodeEditorPanel({
           </button>
         </div>
       </div>
+
+      {hasErrors && (
+        <div
+          role="alert"
+          className="max-h-24 shrink-0 overflow-y-auto border-b border-red-500/30 bg-red-950/50 px-3 py-1.5 font-mono text-[11px] text-red-200"
+        >
+          {syntaxError && <p>Syntax: {syntaxError}</p>}
+          {validationIssues.slice(0, 4).map((issue, idx) => (
+            <p key={idx}>
+              {issue.path}: {issue.message}
+            </p>
+          ))}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1">
         {!scene ? (

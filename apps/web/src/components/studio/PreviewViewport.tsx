@@ -55,7 +55,8 @@ export function PreviewViewport({
 
   const hasLiveRenderer = Boolean(activeScene && registry.has(activeScene.engineType));
 
-  // Load renderer when active scene or spec changes, always disposing previous renderer.
+  // Load renderer when active scene or live-synced spec changes, always disposing previous renderer.
+  const specSignature = activeScene ? JSON.stringify(activeScene.sceneSpec) : "";
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !activeScene || !registry.has(activeScene.engineType)) {
@@ -92,7 +93,7 @@ export function PreviewViewport({
     return () => {
       cancelled = true;
     };
-  }, [activeScene?.id, activeScene?.codeVersion, activeScene?.engineType, quality, registry]);
+  }, [activeScene?.id, activeScene?.engineType, specSignature, quality, registry]);
 
   // Clean up renderer on unmount.
   useEffect(() => {

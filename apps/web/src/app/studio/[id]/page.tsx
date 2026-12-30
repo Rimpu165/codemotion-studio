@@ -1,11 +1,13 @@
 "use client";
 
+import { validateSceneSpec, type SceneValidationIssue } from "@codemotion/scene-schema";
 import type {
   EngineType,
   Project,
   ProjectWithScenesResponse,
   Scene,
   ScenePlanResponse,
+  SceneSpecBase,
 } from "@codemotion/shared";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -53,6 +55,12 @@ function StudioWorkspaceContent() {
   const [codeDraft, setCodeDraft] = useState("");
   const [readOnly, setReadOnly] = useState(true);
   const [savingCode, setSavingCode] = useState(false);
+  const [codeHistory, setCodeHistory] = useState<string[]>([]);
+  const [syntaxError, setSyntaxError] = useState<string | null>(null);
+  const [validationIssues, setValidationIssues] = useState<SceneValidationIssue[]>([]);
+  const [liveSpecOverride, setLiveSpecOverride] = useState<
+    (SceneSpecBase & Record<string, unknown>) | null
+  >(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
@@ -153,6 +161,38 @@ function StudioWorkspaceContent() {
     };
   }, [isPlaying, totalDurationMs]);
 
+  // Live debounced JSON + SceneSpec allowlist validation driving instant preview sync (M11).
+  useEffect(() => {
+    if (!selectedScene) {
+      setSyntaxError(null);
+      setValidationIssues([]);
+      setLiveSpecOverride(null);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      try {
+        const parsed: unknown = JSON.parse(codeDraft);
+        const result = validateSceneSpec(parsed);
+        if (result.ok) {
+          setSyntaxError(null);
+          setValidationIssues([]);
+          setLiveSpecOverride(result.spec as unknown as SceneSpecBase & Record<string, unknown>);
+        } else {
+          setSyntaxError(null);
+          setValidationIssues(result.issues);
+          setLiveSpecOverride(null);
+        }
+      } catch (err) {
+        setSyntaxError(err instanceof Error ? err.message : "Invalid JSON");
+        setValidationIssues([]);
+        setLiveSpecOverride(null);
+      }
+    }, 180);
+
+    return () => clearTimeout(timer);
+  }, [codeDraft, selectedScene]);
+
   const handleSelectScene = (sceneId: string) => {
     if (isCodeDirty && !window.confirm("Discard unsaved SceneSpec changes?")) {
       return;
@@ -160,6 +200,9 @@ function StudioWorkspaceContent() {
     const target = scenes.find((s) => s.id === sceneId) ?? null;
     setSelectedSceneId(sceneId);
     setCodeDraft(target ? target.codeSnapshot || JSON.stringify(target.sceneSpec, null, 2) : "");
+    setLiveSpecOverride(null);
+    setSyntaxError(null);
+    setValidationIssues([]);
     setNotice(null);
   };
 
@@ -261,6 +304,7 @@ function StudioWorkspaceContent() {
 
     setSavingCode(true);
     try {
+      const previousSaved = selectedScene.codeSnapshot;
       const data = await apiRequest<{ scene: Scene; durationMs: number }>(
         `/api/scenes/${selectedScene.id}`,
         {
@@ -271,6 +315,9 @@ function StudioWorkspaceContent() {
           },
         },
       );
+      if (previousSaved) {
+        setCodeHistory((prev) => [previousSaved, ...prev].slice(0, 10));
+      }
       setScenes((prev) => prev.map((s) => (s.id === data.scene.id ? data.scene : s)));
       setProject((prev) => (prev ? { ...prev, durationMs: data.durationMs } : prev));
       setCodeDraft(data.scene.codeSnapshot);
@@ -374,9 +421,26 @@ function StudioWorkspaceContent() {
               saving={savingCode}
               onSave={() => void handleSaveCode()}
               onReset={() => setCodeDraft(savedCode)}
+              syntaxError={syntaxError}
+              validationIssues={validationIssues}
+              historyCount={codeHistory.length}
+              onRestorePrevious={() => {
+                const previous = codeHistory[0];
+                if (previous) {
+                  setCodeDraft(previous);
+                  setCodeHistory((prev) => prev.slice(1));
+                }
+              }}
             />
             <PreviewViewport
-              activeScene={activePreview.scene ?? selectedScene}
+              activeScene={
+                activePreview.scene &&
+                selectedScene &&
+                activePreview.scene.id === selectedScene.id &&
+                liveSpecOverride
+                  ? { ...activePreview.scene, sceneSpec: liveSpecOverride }
+                  : (activePreview.scene ?? selectedScene)
+              }
               sceneOffsetMs={activePreview.offsetMs}
               width={project.resolution.width}
               height={project.resolution.height}
