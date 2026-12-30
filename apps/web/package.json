@@ -14,6 +14,7 @@
     "@codemotion/animation-core": "0.1.0",
     "@codemotion/engine-ascii": "0.1.0",
     "@codemotion/engine-canvas": "0.1.0",
+    "@codemotion/engine-three": "0.1.0",
     "@codemotion/scene-schema": "0.1.0",
     "@codemotion/shared": "0.1.0",
     "@monaco-editor/react": "^4.7.0",
