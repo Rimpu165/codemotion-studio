@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AudioStudioPanel } from "@/components/studio/AudioStudioPanel";
 import { CodeEditorPanel } from "@/components/studio/CodeEditorPanel";
 import { PreviewViewport } from "@/components/studio/PreviewViewport";
 import { PromptScenePanel } from "@/components/studio/PromptScenePanel";
@@ -548,6 +549,7 @@ function StudioWorkspaceContent() {
             onDuplicateScene={(id) => void handleDuplicateScene(id)}
             onDeleteScene={(id) => void handleDeleteScene(id)}
           />
+          <AudioStudioPanel currentTimeMs={currentTimeMs} isPlaying={isPlaying} />
         </div>
       </div>
     </div>
