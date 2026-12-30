@@ -284,6 +284,74 @@ function StudioWorkspaceContent() {
     }
   };
 
+  const handleReorderScene = async (index: number, direction: -1 | 1) => {
+    if (!project) return;
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= scenes.length) return;
+    const next = [...scenes];
+    const current = next[index];
+    const swapped = next[targetIdx];
+    if (!current || !swapped) return;
+    next[index] = swapped;
+    next[targetIdx] = current;
+
+    try {
+      const data = await apiRequest<{ scenes: Scene[] }>(
+        `/api/projects/${project.id}/scenes/reorder`,
+        { method: "POST", body: { orderedSceneIds: next.map((s) => s.id) } },
+      );
+      setScenes(data.scenes);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not reorder scenes.");
+    }
+  };
+
+  const handleTrimScene = async (sceneId: string, deltaMs: number) => {
+    const target = scenes.find((s) => s.id === sceneId);
+    if (!target) return;
+    const nextDurationMs = Math.max(500, Math.min(60_000, target.durationMs + deltaMs));
+    try {
+      const data = await apiRequest<{ scene: Scene; durationMs: number }>(`/api/scenes/${sceneId}`, {
+        method: "PATCH",
+        body: {
+          durationMs: nextDurationMs,
+          sceneSpec: { ...target.sceneSpec, durationMs: nextDurationMs },
+        },
+      });
+      setScenes((prev) => prev.map((s) => (s.id === data.scene.id ? data.scene : s)));
+      setProject((prev) => (prev ? { ...prev, durationMs: data.durationMs } : prev));
+      if (selectedSceneId === sceneId) {
+        setCodeDraft(JSON.stringify(data.scene.sceneSpec, null, 2));
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not trim scene.");
+    }
+  };
+
+  const handleDuplicateScene = async (sceneId: string) => {
+    if (!project) return;
+    try {
+      await apiRequest<{ scene: Scene; durationMs: number }>(`/api/scenes/${sceneId}/duplicate`, {
+        method: "POST",
+      });
+      await loadWorkspace();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not duplicate scene.");
+    }
+  };
+
+  const handleDeleteScene = async (sceneId: string) => {
+    if (!project) return;
+    try {
+      await apiRequest<{ deletedSceneId: string; durationMs: number }>(`/api/scenes/${sceneId}`, {
+        method: "DELETE",
+      });
+      await loadWorkspace();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not delete scene.");
+    }
+  };
+
   const handleSaveCode = async () => {
     if (!selectedScene) return;
     setError(null);
@@ -475,6 +543,10 @@ function StudioWorkspaceContent() {
               setIsPlaying(false);
               setCurrentTimeMs(Math.max(0, Math.min(ms, totalDurationMs)));
             }}
+            onReorderScene={(idx, dir) => void handleReorderScene(idx, dir)}
+            onTrimScene={(id, delta) => void handleTrimScene(id, delta)}
+            onDuplicateScene={(id) => void handleDuplicateScene(id)}
+            onDeleteScene={(id) => void handleDeleteScene(id)}
           />
         </div>
       </div>
