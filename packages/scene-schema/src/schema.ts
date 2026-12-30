@@ -90,6 +90,17 @@ export const asciiSceneSpecSchema = z
   })
   .strict();
 
+export const EASING_PRESETS = [
+  "linear",
+  "easeOutCubic",
+  "easeInOutCubic",
+  "easeOutBack",
+] as const;
+
+export const TEXT_EFFECT_TYPES = ["none", "typewriter", "reveal", "glitch", "slide"] as const;
+
+export const TRANSITION_PRESETS = ["none", "fade", "slideLeft", "zoomIn"] as const;
+
 export const canvas2dShapeSchema = z
   .object({
     id: z.string().min(1).max(64),
@@ -101,6 +112,12 @@ export const canvas2dShapeSchema = z
     opacity: z.number().min(0).max(1).default(1),
     color: hexColorSchema.default("#FFFFFF"),
     text: z.string().max(200).optional(),
+    fontSize: z.number().min(12).max(240).default(56),
+    fontFamily: z.string().min(1).max(80).default("monospace"),
+    textEffect: z.enum(TEXT_EFFECT_TYPES).default("none"),
+    easing: z.enum(EASING_PRESETS).default("easeOutCubic"),
+    startMs: z.number().int().min(0).default(0),
+    durationMs: z.number().int().min(50).max(120_000).optional(),
     width: z.number().min(0).max(4096).optional(),
     height: z.number().min(0).max(4096).optional(),
     radius: z.number().min(0).max(2048).optional(),
@@ -111,6 +128,15 @@ export const canvas2dSceneSpecSchema = z
   .object({
     ...baseFields,
     engine: z.literal("canvas2d"),
+    gradient: z
+      .object({
+        from: hexColorSchema,
+        to: hexColorSchema,
+        angleDeg: z.number().min(0).max(360).default(180),
+      })
+      .strict()
+      .optional(),
+    transitionIn: z.enum(TRANSITION_PRESETS).default("none"),
     objects: z.array(canvas2dShapeSchema).max(64).default([]),
   })
   .strict();
@@ -146,3 +172,7 @@ export type SceneSpec = z.infer<typeof sceneSpecSchema>;
 export type SceneEffect = z.infer<typeof effectSchema>;
 export type TextOverlay = z.infer<typeof textOverlaySchema>;
 export type EffectType = (typeof ALLOWED_EFFECT_TYPES)[number];
+export type EasingPreset = (typeof EASING_PRESETS)[number];
+export type TextEffectType = (typeof TEXT_EFFECT_TYPES)[number];
+export type TransitionPreset = (typeof TRANSITION_PRESETS)[number];
+export type Canvas2DObject = z.infer<typeof canvas2dShapeSchema>;

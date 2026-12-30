@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     "@codemotion/scene-schema",
     "@codemotion/animation-core",
     "@codemotion/engine-ascii",
+    "@codemotion/engine-canvas",
   ],
 };
 

@@ -2,6 +2,7 @@
 
 import { EngineRegistry, ScenePlayer, formatTimecode, type PreviewQuality } from "@codemotion/animation-core";
 import { createAsciiRenderer } from "@codemotion/engine-ascii";
+import { createCanvas2DRenderer } from "@codemotion/engine-canvas";
 import type { Scene } from "@codemotion/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -46,6 +47,7 @@ export function PreviewViewport({
   const registry = useMemo(() => {
     const reg = new EngineRegistry();
     reg.register("ascii", createAsciiRenderer);
+    reg.register("canvas2d", createCanvas2DRenderer);
     return reg;
   }, []);
 

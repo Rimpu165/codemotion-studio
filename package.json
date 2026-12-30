@@ -12,8 +12,8 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "build": "npm run build --workspace=@codemotion/shared && npm run build --workspace=@codemotion/scene-schema && npm run build --workspace=@codemotion/animation-core && npm run build --workspace=@codemotion/engine-ascii && npm run build --workspace=@codemotion/api && npm run build --workspace=@codemotion/web",
-    "dev": "npm run build --workspace=@codemotion/shared && npm run build --workspace=@codemotion/scene-schema && npm run build --workspace=@codemotion/animation-core && npm run build --workspace=@codemotion/engine-ascii && concurrently -n api,web -c cyan,magenta \"npm run dev --workspace=@codemotion/api\" \"npm run dev --workspace=@codemotion/web\"",
+    "build": "npm run build --workspace=@codemotion/shared && npm run build --workspace=@codemotion/scene-schema && npm run build --workspace=@codemotion/animation-core && npm run build --workspace=@codemotion/engine-ascii && npm run build --workspace=@codemotion/engine-canvas && npm run build --workspace=@codemotion/api && npm run build --workspace=@codemotion/web",
+    "dev": "npm run build --workspace=@codemotion/shared && npm run build --workspace=@codemotion/scene-schema && npm run build --workspace=@codemotion/animation-core && npm run build --workspace=@codemotion/engine-ascii && npm run build --workspace=@codemotion/engine-canvas && concurrently -n api,web -c cyan,magenta \"npm run dev --workspace=@codemotion/api\" \"npm run dev --workspace=@codemotion/web\"",
     "dev:api": "npm run dev --workspace=@codemotion/api",
     "dev:web": "npm run dev --workspace=@codemotion/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
