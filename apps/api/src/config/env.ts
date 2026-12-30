@@ -13,6 +13,13 @@ const envSchema = z.object({
     .string()
     .min(1, "MONGODB_URI cannot be empty")
     .default("mongodb://127.0.0.1:27017/codemotion_studio"),
+  SESSION_COOKIE_NAME: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z0-9_-]+$/, "SESSION_COOKIE_NAME must be alphanumeric/_/-")
+    .default("cm_session"),
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
 });
 
 export interface AppConfig {
@@ -22,6 +29,8 @@ export interface AppConfig {
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   corsOrigins: string[];
   mongodbUri: string;
+  sessionCookieName: string;
+  sessionTtlDays: number;
 }
 
 function loadConfig(): AppConfig {
@@ -43,6 +52,8 @@ function loadConfig(): AppConfig {
     logLevel: data.LOG_LEVEL,
     corsOrigins,
     mongodbUri: data.MONGODB_URI,
+    sessionCookieName: data.SESSION_COOKIE_NAME,
+    sessionTtlDays: data.SESSION_TTL_DAYS,
   };
 }
 
