@@ -171,6 +171,24 @@ export function createDefaultSceneSpec(
     };
   }
 
+  if (engineType === "three3d") {
+    return {
+      schemaVersion: 1,
+      engine: "three3d",
+      durationMs,
+      composition: { ...DEFAULT_COMPOSITION },
+      background: "#05050a",
+      preset: "glowing_heart",
+      camera: {
+        distance: 6,
+        elevationDeg: 10,
+        orbitSpeedDegPerSec: 22,
+      },
+      primaryColor: "#F43F5E",
+      particleCount: 600,
+    };
+  }
+
   return {
     schemaVersion: 1,
     engine: engineType,

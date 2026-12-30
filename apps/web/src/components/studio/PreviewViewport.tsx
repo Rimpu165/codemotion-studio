@@ -3,6 +3,7 @@
 import { EngineRegistry, ScenePlayer, formatTimecode, type PreviewQuality } from "@codemotion/animation-core";
 import { createAsciiRenderer } from "@codemotion/engine-ascii";
 import { createCanvas2DRenderer } from "@codemotion/engine-canvas";
+import { createThree3DRenderer } from "@codemotion/engine-three";
 import type { Scene } from "@codemotion/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -48,6 +49,7 @@ export function PreviewViewport({
     const reg = new EngineRegistry();
     reg.register("ascii", createAsciiRenderer);
     reg.register("canvas2d", createCanvas2DRenderer);
+    reg.register("three3d", createThree3DRenderer);
     return reg;
   }, []);
 
@@ -157,7 +159,9 @@ export function PreviewViewport({
         <div
           className={`relative aspect-[9/16] ${frameHeightClass} overflow-hidden rounded-xl border border-studio-border bg-black shadow-2xl`}
         >
+          {/* Key by engineType so switching 2D <-> WebGL mounts a fresh canvas element. */}
           <canvas
+            key={activeScene?.engineType ?? "empty"}
             ref={canvasRef}
             className={`h-full w-full object-contain ${hasLiveRenderer ? "block" : "hidden"}`}
           />

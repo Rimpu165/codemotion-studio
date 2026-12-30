@@ -1,0 +1,32 @@
+{
+  "name": "@codemotion/engine-three",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic Three.js 3D scene engine for CodeMotion Studio",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@codemotion/animation-core": "0.1.0",
+    "@codemotion/scene-schema": "0.1.0",
+    "@codemotion/shared": "0.1.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.3"
+  }
+}

@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "@codemotion/animation-core",
     "@codemotion/engine-ascii",
     "@codemotion/engine-canvas",
+    "@codemotion/engine-three",
   ],
 };
 
