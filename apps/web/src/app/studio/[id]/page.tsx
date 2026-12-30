@@ -2,6 +2,7 @@
 
 import { validateSceneSpec, type SceneValidationIssue } from "@codemotion/scene-schema";
 import type {
+  Asset,
   EngineType,
   Project,
   ProjectWithScenesResponse,
@@ -20,6 +21,7 @@ import { PromptScenePanel } from "@/components/studio/PromptScenePanel";
 import { StudioNavRail } from "@/components/studio/StudioNavRail";
 import { TimelineShell } from "@/components/studio/TimelineShell";
 import { ApiClientError, apiRequest } from "@/lib/api";
+import { recordCanvasVideo, triggerBlobDownload } from "@/lib/canvasExport";
 
 function findSceneAtTime(scenes: Scene[], timeMs: number): { scene: Scene | null; offsetMs: number } {
   let cursor = 0;
@@ -65,6 +67,9 @@ function StudioWorkspaceContent() {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportPct, setExportPct] = useState(0);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number | null>(null);
 
@@ -398,6 +403,78 @@ function StudioWorkspaceContent() {
     }
   };
 
+  const handleInstantExport = async () => {
+    const canvas = previewCanvasRef.current;
+    const targetScene = activePreview.scene ?? selectedScene;
+    if (!project || !canvas || !targetScene) {
+      setError("Select an active scene to export.");
+      return;
+    }
+
+    setExporting(true);
+    setExportPct(0);
+    setError(null);
+    setNotice("Recording live canvas…");
+    setCurrentTimeMs(activePreview.offsetMs);
+    setIsPlaying(true);
+
+    try {
+      const recorded = await recordCanvasVideo(
+        canvas,
+        targetScene.durationMs,
+        project.fps,
+        (ratio) => setExportPct(Math.round(ratio * 100)),
+      );
+      setIsPlaying(false);
+
+      const safeTitle = project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "reel";
+      const fileName = `${safeTitle}-${targetScene.engineType}.${recorded.extension}`;
+      triggerBlobDownload(recorded.blob, fileName);
+
+      // Save copy straight into private Supabase S3 bucket when configured.
+      setNotice("Downloaded! Saving copy to Supabase Storage…");
+      try {
+        const presign = await apiRequest<{
+          asset: Asset;
+          uploadUrl: string | null;
+          storageConfigured: boolean;
+        }>("/api/assets/upload-url", {
+          method: "POST",
+          body: {
+            type: "export",
+            mimeType: recorded.mimeType,
+            sizeBytes: Math.max(1, recorded.blob.size),
+            originalName: fileName,
+          },
+        });
+
+        if (presign.storageConfigured && presign.uploadUrl) {
+          const putRes = await fetch(presign.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": recorded.mimeType },
+            body: recorded.blob,
+          });
+          if (!putRes.ok) {
+            throw new Error(`Storage upload failed (HTTP ${putRes.status})`);
+          }
+          setNotice(`Exported "${fileName}" & saved to Asset Library!`);
+        } else {
+          setNotice(`Downloaded "${fileName}" locally.`);
+        }
+      } catch (uploadErr) {
+        setNotice(
+          `Downloaded "${fileName}" locally (cloud save skipped: ${uploadErr instanceof Error ? uploadErr.message : "error"}).`,
+        );
+      }
+    } catch (err) {
+      setIsPlaying(false);
+      setError(err instanceof Error ? err.message : "Video export failed.");
+    } finally {
+      setExporting(false);
+      setExportPct(0);
+    }
+  };
+
   const activePreview = useMemo(
     () => (scenes.length > 0 ? findSceneAtTime(scenes, currentTimeMs) : { scene: null, offsetMs: 0 }),
     [scenes, currentTimeMs],
@@ -445,6 +522,14 @@ function StudioWorkspaceContent() {
           </span>
           <button
             type="button"
+            disabled={exporting || scenes.length === 0}
+            onClick={() => void handleInstantExport()}
+            className="rounded bg-studio-accent px-3 py-1 text-[10px] font-semibold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-50"
+          >
+            {exporting ? `Exporting ${exportPct}%…` : "Export Video"}
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               if (!project) return;
               setError(null);
@@ -453,7 +538,9 @@ function StudioWorkspaceContent() {
                   `/api/projects/${project.id}/render`,
                   { method: "POST", body: { preset: "final_1080x1920" } },
                 );
-                setNotice(`Render job queued (${res.renderJob.id.slice(-6)}) • ${res.renderJob.status}`);
+                setNotice(
+                  `Render job queued (${res.renderJob.id.slice(-6)}) • ${res.renderJob.status}`,
+                );
               } catch (err) {
                 setError(
                   err instanceof ApiClientError ? err.message : "Could not queue render job.",
@@ -462,7 +549,7 @@ function StudioWorkspaceContent() {
             }}
             className="rounded border border-studio-accent/60 bg-studio-accent/10 px-2.5 py-1 text-[10px] font-semibold text-studio-accent transition hover:bg-studio-accent/20"
           >
-            Queue Export
+            Queue Render
           </button>
         </div>
       </header>
@@ -548,6 +635,9 @@ function StudioWorkspaceContent() {
               onSeek={(ms) => {
                 setIsPlaying(false);
                 setCurrentTimeMs(Math.max(0, Math.min(ms, totalDurationMs)));
+              }}
+              onCanvasReady={(canvas) => {
+                previewCanvasRef.current = canvas;
               }}
             />
           </div>
