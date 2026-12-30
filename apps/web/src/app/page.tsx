@@ -1,10 +1,11 @@
 import { DEFAULT_COMPOSITION, ENGINE_TYPES } from "@codemotion/shared";
+import { HeaderAuthActions } from "@/components/HeaderAuthActions";
 import { SystemHealthCard } from "@/components/SystemHealthCard";
 
 const FOUNDATION_MODULES = [
-  { id: "M01", label: "Foundation & Architecture", status: "Active" },
-  { id: "M02", label: "Auth & User Workspace", status: "Next" },
-  { id: "M03", label: "Project & Scene Management", status: "Queued" },
+  { id: "M01", label: "Foundation & Architecture", status: "Done" },
+  { id: "M02", label: "Auth & User Workspace", status: "Active" },
+  { id: "M03", label: "Project & Scene Management", status: "Next" },
   { id: "M04", label: "Creative Studio UI", status: "Queued" },
   { id: "M05", label: "Animation Runtime Foundation", status: "Queued" },
   { id: "M06", label: "ASCII Art Engine", status: "Queued" },
@@ -12,11 +13,14 @@ const FOUNDATION_MODULES = [
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-8 px-6 py-16">
+    <main className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-8 px-6 py-12">
       <header className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full border border-studio-border bg-studio-panel px-3 py-1 font-mono text-xs text-studio-accent">
-          <span className="h-2 w-2 rounded-full bg-studio-accent" />
-          M01 • Foundation Baseline
+        <div className="flex items-center justify-between gap-4">
+          <div className="inline-flex items-center gap-2 rounded-full border border-studio-border bg-studio-panel px-3 py-1 font-mono text-xs text-studio-accent">
+            <span className="h-2 w-2 rounded-full bg-studio-accent" />
+            M02 • Auth &amp; Workspace
+          </div>
+          <HeaderAuthActions />
         </div>
         <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
           CodeMotion <span className="text-studio-accent">Studio</span>

@@ -28,20 +28,22 @@
 }
 ```
 
-## Implemented (M01)
+## Implemented (M01–M02)
 
-| Method | Endpoint           | Purpose                           | Status Codes                 |
-| ------ | ------------------ | --------------------------------- | ---------------------------- |
-| `GET`  | `/api/health/live` | Process liveness probe            | `200`                        |
-| `GET`  | `/api/health`      | Service + MongoDB readiness check | `200` (ok), `503` (degraded) |
+| Method  | Endpoint             | Purpose                               | Status Codes                 |
+| ------- | -------------------- | ------------------------------------- | ---------------------------- |
+| `GET`   | `/api/health/live`   | Process liveness probe                | `200`                        |
+| `GET`   | `/api/health`        | Service + MongoDB readiness check     | `200` (ok), `503` (degraded) |
+| `POST`  | `/api/auth/register` | Create account & start cookie session | `201`, `400`, `409`          |
+| `POST`  | `/api/auth/login`    | Authenticate & start cookie session   | `200`, `400`, `401`          |
+| `POST`  | `/api/auth/logout`   | Revoke session & clear cookie         | `200`                        |
+| `GET`   | `/api/auth/me`       | Fetch current authenticated user      | `200`, `401`                 |
+| `PATCH` | `/api/auth/me`       | Update profile display name           | `200`, `400`, `401`          |
 
 ## Planned Endpoints (FRS §8)
 
 | Milestone | Method   | Endpoint                     | Purpose                                   |
 | --------- | -------- | ---------------------------- | ----------------------------------------- |
-| M02       | `POST`   | `/api/auth/register`         | Create user account                       |
-| M02       | `POST`   | `/api/auth/login`            | Authenticate user session                 |
-| M02       | `POST`   | `/api/auth/logout`           | End session                               |
 | M03       | `POST`   | `/api/projects`              | Create a project                          |
 | M03       | `GET`    | `/api/projects`              | List current user's projects              |
 | M03       | `GET`    | `/api/projects/:id`          | Get a project and its scenes              |
