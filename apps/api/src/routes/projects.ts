@@ -1,3 +1,4 @@
+import { sceneSpecSchema, type SceneSpec } from "@codemotion/scene-schema";
 import {
   ASPECT_RATIOS,
   DEFAULT_COMPOSITION,
@@ -19,19 +20,8 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../utils/errors";
 import { parseObjectId } from "../utils/objectId";
 
-export const sceneSpecBaseSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    engine: z.enum(ENGINE_TYPES),
-    durationMs: z.number().int().min(100).max(120_000),
-    composition: z.object({
-      width: z.number().int().min(100).max(4096),
-      height: z.number().int().min(100).max(4096),
-      fps: z.number().int().min(1).max(60),
-    }),
-    background: z.string().min(1).max(64),
-  })
-  .passthrough();
+export const sceneSpecBaseSchema = sceneSpecSchema;
+export type ValidatedSceneSpec = SceneSpec;
 
 const createProjectSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(120),

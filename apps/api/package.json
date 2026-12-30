@@ -12,6 +12,7 @@
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
+    "@codemotion/scene-schema": "0.1.0",
     "@codemotion/shared": "0.1.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
