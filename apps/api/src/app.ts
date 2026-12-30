@@ -7,6 +7,8 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
+import { projectsRouter } from "./routes/projects";
+import { scenesRouter } from "./routes/scenes";
 import { logger } from "./utils/logger";
 
 export function createApp(): Express {
@@ -39,6 +41,8 @@ export function createApp(): Express {
 
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter);
+  app.use("/api/projects", projectsRouter);
+  app.use("/api/scenes", scenesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
