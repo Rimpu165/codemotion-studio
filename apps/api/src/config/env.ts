@@ -24,6 +24,11 @@ const envSchema = z.object({
   AI_API_KEY: z.string().optional(),
   AI_BASE_URL: z.string().url().optional(),
   AI_MODEL: z.string().min(1).max(120).default("gpt-4o-mini"),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().min(1).max(64).default("us-east-1"),
+  S3_BUCKET: z.string().min(1).max(128).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
 export interface AppConfig {
@@ -39,6 +44,11 @@ export interface AppConfig {
   aiApiKey?: string;
   aiBaseUrl?: string;
   aiModel: string;
+  s3Endpoint?: string;
+  s3Region: string;
+  s3Bucket?: string;
+  s3AccessKeyId?: string;
+  s3SecretAccessKey?: string;
 }
 
 function loadConfig(): AppConfig {
@@ -66,6 +76,11 @@ function loadConfig(): AppConfig {
     aiApiKey: data.AI_API_KEY,
     aiBaseUrl: data.AI_BASE_URL,
     aiModel: data.AI_MODEL,
+    s3Endpoint: data.S3_ENDPOINT,
+    s3Region: data.S3_REGION,
+    s3Bucket: data.S3_BUCKET,
+    s3AccessKeyId: data.S3_ACCESS_KEY_ID,
+    s3SecretAccessKey: data.S3_SECRET_ACCESS_KEY,
   };
 }
 

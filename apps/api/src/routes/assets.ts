@@ -4,8 +4,15 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { assertOwnership, requireAuth } from "../middleware/auth";
 import { AssetModel, toPublicAsset } from "../models/Asset";
+import {
+  createPresignedDownloadUrl,
+  createPresignedUploadUrl,
+  deleteStoredObject,
+  isStorageConfigured,
+} from "../services/storage";
 import { asyncHandler } from "../utils/asyncHandler";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../utils/errors";
+import { logger } from "../utils/logger";
 import { parseObjectId } from "../utils/objectId";
 
 const MAX_ASSET_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -20,6 +27,7 @@ const ALLOWED_MIME_TYPES = new Set([
   "audio/aac",
   "audio/ogg",
   "video/mp4",
+  "video/webm",
 ]);
 
 const uploadUrlSchema = z.object({
@@ -58,7 +66,10 @@ assetsRouter.post(
 
       const safeName = sanitizeFileName(input.originalName);
       const storageKey = `users/${req.auth.userId}/${input.type}/${crypto.randomUUID()}-${safeName}`;
-      const storageConfigured = Boolean(process.env.S3_BUCKET && process.env.S3_ENDPOINT);
+      const storageConfigured = isStorageConfigured();
+      const uploadUrl = storageConfigured
+        ? await createPresignedUploadUrl(storageKey, input.mimeType)
+        : null;
 
       const asset = await AssetModel.create({
         ownerId: req.auth.userId,
@@ -75,9 +86,7 @@ assetsRouter.post(
         requestId: req.requestId,
         data: {
           asset: toPublicAsset(asset),
-          uploadUrl: storageConfigured
-            ? `${process.env.S3_ENDPOINT}/${process.env.S3_BUCKET}/${storageKey}`
-            : null,
+          uploadUrl,
           storageConfigured,
         },
       });
@@ -100,6 +109,35 @@ assetsRouter.get(
   }),
 );
 
+assetsRouter.get(
+  "/:id/download-url",
+  asyncHandler(
+    async (
+      req: Request,
+      res: Response<ApiSuccessResponse<{ downloadUrl: string; expiresInSeconds: number }>>,
+    ) => {
+      if (!req.auth) throw new UnauthorizedError();
+      const assetId = parseObjectId(req.params.id, "asset ID");
+      const asset = await AssetModel.findById(assetId).lean();
+      if (!asset) throw new NotFoundError("Asset not found");
+      assertOwnership(asset.ownerId, req.auth.userId);
+
+      if (!isStorageConfigured()) {
+        throw new BadRequestError("Object storage is not configured on this server");
+      }
+
+      const expiresInSeconds = 900;
+      const downloadUrl = await createPresignedDownloadUrl(asset.storageKey, expiresInSeconds);
+
+      res.status(200).json({
+        success: true,
+        requestId: req.requestId,
+        data: { downloadUrl, expiresInSeconds },
+      });
+    },
+  ),
+);
+
 assetsRouter.delete(
   "/:id",
   asyncHandler(
@@ -109,6 +147,17 @@ assetsRouter.delete(
       const asset = await AssetModel.findById(assetId);
       if (!asset) throw new NotFoundError("Asset not found");
       assertOwnership(asset.ownerId, req.auth.userId);
+
+      if (isStorageConfigured()) {
+        try {
+          await deleteStoredObject(asset.storageKey);
+        } catch (err) {
+          logger.warn(
+            { err, storageKey: asset.storageKey },
+            "Failed to delete object from S3 storage; proceeding with metadata cleanup",
+          );
+        }
+      }
 
       await AssetModel.deleteOne({ _id: asset._id });
       res.status(200).json({

@@ -12,6 +12,8 @@
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@aws-sdk/s3-request-presigner": "^3.1199.0",
     "@codemotion/scene-schema": "0.1.0",
     "@codemotion/shared": "0.1.0",
     "cors": "^2.8.5",
