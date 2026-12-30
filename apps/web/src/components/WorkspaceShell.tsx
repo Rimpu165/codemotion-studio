@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", enabled: true },
   { href: "/dashboard#projects", label: "Projects", enabled: true },
-  { href: "/assets", label: "Assets (M16)", enabled: false },
+  { href: "/assets", label: "Assets", enabled: true },
   { href: "/settings", label: "Settings", enabled: true },
 ];
 

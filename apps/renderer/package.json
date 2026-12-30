@@ -1,0 +1,22 @@
+{
+  "name": "@codemotion/renderer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated background video rendering worker (FFmpeg / Remotion) for CodeMotion Studio",
+  "main": "./dist/worker.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/worker.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@codemotion/animation-core": "0.1.0",
+    "@codemotion/scene-schema": "0.1.0",
+    "@codemotion/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "typescript": "^5.7.3"
+  }
+}
