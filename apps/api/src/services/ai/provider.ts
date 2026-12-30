@@ -284,11 +284,15 @@ export class OpenAICompatibleProvider implements ScenePlanProvider {
 
   async plan(input: ScenePlanRequest): Promise<ScenePlanResponse> {
     const systemPrompt = [
-      "You are the scene planner for CodeMotion Studio.",
-      "Return ONLY valid JSON matching { \"shots\": [{ \"title\": string, \"sceneSpec\": SceneSpec }] }.",
-      "Never return executable JavaScript or HTML.",
+      "You are the scene planner for CodeMotion Studio. Return ONLY valid JSON (no markdown) matching:",
+      '{"shots":[{"title":"string","sceneSpec":{...}}]}',
+      "Create 2 ordered shots whose durationMs sum close to the requested durationMs. Every composition MUST be {\"width\":1080,\"height\":1920,\"fps\":30}. Use ONLY these exact strict fields (NO extra keys):",
+      'For engine "ascii": {"schemaVersion":1,"engine":"ascii","durationMs":5000,"composition":{"width":1080,"height":1920,"fps":30},"background":"#000000","ascii":{"characters":" .:-=+*#%@","contrast":1.2,"threshold":0.05,"cellSize":10,"invert":false,"color":"#E4E4E7","preset":"lonely_figure"},"overlays":[{"type":"text","text":"git merge","startMs":1000,"durationMs":3000,"style":{"color":"#F4D35E","fontSize":80,"fontFamily":"monospace","x":0.5,"y":0.72}}],"effects":[{"type":"fadeIn","startMs":0,"durationMs":700,"intensity":1}]}',
+      'For engine "canvas2d": {"schemaVersion":1,"engine":"canvas2d","durationMs":5000,"composition":{"width":1080,"height":1920,"fps":30},"background":"#09090b","gradient":{"from":"#09090b","to":"#1e1b4b","angleDeg":180},"transitionIn":"fade","objects":[{"id":"t1","type":"text","x":0.5,"y":0.5,"scale":1,"rotationDeg":0,"opacity":1,"color":"#F4D35E","text":"hello","fontSize":76,"fontFamily":"monospace","textEffect":"typewriter","easing":"easeOutCubic","startMs":150}]}',
+      'For engine "three3d": {"schemaVersion":1,"engine":"three3d","durationMs":5000,"composition":{"width":1080,"height":1920,"fps":30},"background":"#05050a","preset":"glowing_heart","camera":{"distance":6,"elevationDeg":10,"orbitSpeedDegPerSec":22},"primaryColor":"#F43F5E","particleCount":700}',
       `Allowed capabilities: ${JSON.stringify(CAPABILITY_CATALOGUE)}.`,
-    ].join(" ");
+      "Never return executable JavaScript, HTML, or unknown keys.",
+    ].join("\n");
 
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
