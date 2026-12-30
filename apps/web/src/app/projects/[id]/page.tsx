@@ -214,14 +214,22 @@ function ProjectEditorContent() {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={!isDirty || saving}
-          onClick={() => void handleSaveProject()}
-          className="rounded-lg bg-studio-accent px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {saving ? "Saving…" : "Save changes"}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/studio/${project.id}`}
+            className="rounded-lg border border-studio-accent/60 bg-studio-accent/10 px-4 py-2 text-sm font-semibold text-studio-accent transition hover:bg-studio-accent/20"
+          >
+            Open Studio
+          </Link>
+          <button
+            type="button"
+            disabled={!isDirty || saving}
+            onClick={() => void handleSaveProject()}
+            className="rounded-lg bg-studio-accent px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Save changes"}
+          </button>
+        </div>
       </header>
 
       {error && (

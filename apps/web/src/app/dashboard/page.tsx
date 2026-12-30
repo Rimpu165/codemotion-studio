@@ -222,10 +222,16 @@ export default function DashboardPage() {
 
                     <div className="mt-4 flex items-center gap-2 border-t border-studio-border/70 pt-3">
                       <Link
-                        href={`/projects/${project.id}`}
-                        className="flex-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-center text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                        href={`/studio/${project.id}`}
+                        className="flex-1 rounded-lg bg-studio-accent px-3 py-1.5 text-center text-xs font-semibold text-zinc-950 transition hover:bg-amber-300"
                       >
-                        Open
+                        Studio
+                      </Link>
+                      <Link
+                        href={`/projects/${project.id}`}
+                        className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-center text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                      >
+                        Edit
                       </Link>
                       <button
                         type="button"

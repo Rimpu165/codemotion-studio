@@ -1,0 +1,361 @@
+"use client";
+
+import type { EngineType, Project, ProjectWithScenesResponse, Scene } from "@codemotion/shared";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { CodeEditorPanel } from "@/components/studio/CodeEditorPanel";
+import { PreviewViewport } from "@/components/studio/PreviewViewport";
+import { PromptScenePanel } from "@/components/studio/PromptScenePanel";
+import { StudioNavRail } from "@/components/studio/StudioNavRail";
+import { TimelineShell } from "@/components/studio/TimelineShell";
+import { ApiClientError, apiRequest } from "@/lib/api";
+
+function findSceneAtTime(scenes: Scene[], timeMs: number): Scene | null {
+  let cursor = 0;
+  for (const scene of scenes) {
+    const end = cursor + scene.durationMs;
+    if (timeMs >= cursor && timeMs < end) {
+      return scene;
+    }
+    cursor = end;
+  }
+  return scenes[scenes.length - 1] ?? null;
+}
+
+function StudioWorkspaceContent() {
+  const params = useParams<{ id: string }>();
+  const projectId = params?.id;
+
+  const [project, setProject] = useState<Project | null>(null);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [prompt, setPrompt] = useState("");
+  const [mood, setMood] = useState("developer");
+  const [newEngine, setNewEngine] = useState<EngineType>("ascii");
+  const [newDurationMs, setNewDurationMs] = useState(5000);
+  const [addingScene, setAddingScene] = useState(false);
+
+  const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
+  const [codeDraft, setCodeDraft] = useState("");
+  const [readOnly, setReadOnly] = useState(true);
+  const [savingCode, setSavingCode] = useState(false);
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const rafRef = useRef<number | null>(null);
+  const lastFrameRef = useRef<number | null>(null);
+
+  const totalDurationMs = useMemo(
+    () => scenes.reduce((sum, scene) => sum + scene.durationMs, 0),
+    [scenes],
+  );
+
+  const selectedScene = useMemo(
+    () => scenes.find((scene) => scene.id === selectedSceneId) ?? null,
+    [scenes, selectedSceneId],
+  );
+
+  const savedCode = useMemo(() => {
+    if (!selectedScene) return "";
+    return selectedScene.codeSnapshot || JSON.stringify(selectedScene.sceneSpec, null, 2);
+  }, [selectedScene]);
+
+  const isCodeDirty = Boolean(selectedScene && codeDraft !== savedCode);
+
+  useEffect(() => {
+    if (!isCodeDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isCodeDirty]);
+
+  const loadWorkspace = useCallback(async () => {
+    if (!projectId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiRequest<ProjectWithScenesResponse>(`/api/projects/${projectId}`);
+      setProject(data.project);
+      setScenes(data.scenes);
+
+      const initialSceneId = data.project.settings.lastOpenedSceneId ?? data.scenes[0]?.id ?? null;
+      setSelectedSceneId(initialSceneId);
+      const initialScene = data.scenes.find((s) => s.id === initialSceneId) ?? null;
+      setCodeDraft(
+        initialScene
+          ? initialScene.codeSnapshot || JSON.stringify(initialScene.sceneSpec, null, 2)
+          : "",
+      );
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not load Studio project.");
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
+  // Deterministic playback ticker bounded by total project duration.
+  useEffect(() => {
+    if (!isPlaying || totalDurationMs <= 0) {
+      lastFrameRef.current = null;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      return;
+    }
+
+    const tick = (now: number) => {
+      if (lastFrameRef.current === null) {
+        lastFrameRef.current = now;
+      }
+      const delta = now - lastFrameRef.current;
+      lastFrameRef.current = now;
+
+      setCurrentTimeMs((prev) => {
+        const next = prev + delta;
+        if (next >= totalDurationMs) {
+          setIsPlaying(false);
+          return totalDurationMs;
+        }
+        return next;
+      });
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isPlaying, totalDurationMs]);
+
+  const handleSelectScene = (sceneId: string) => {
+    if (isCodeDirty && !window.confirm("Discard unsaved SceneSpec changes?")) {
+      return;
+    }
+    const target = scenes.find((s) => s.id === sceneId) ?? null;
+    setSelectedSceneId(sceneId);
+    setCodeDraft(target ? target.codeSnapshot || JSON.stringify(target.sceneSpec, null, 2) : "");
+    setNotice(null);
+  };
+
+  const handleAddScene = async () => {
+    if (!project) return;
+    setAddingScene(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const data = await apiRequest<{ scene: Scene; durationMs: number }>(
+        `/api/projects/${project.id}/scenes`,
+        {
+          method: "POST",
+          body: { engineType: newEngine, durationMs: newDurationMs },
+        },
+      );
+      setScenes((prev) => [...prev, data.scene]);
+      setProject((prev) => (prev ? { ...prev, durationMs: data.durationMs } : prev));
+      setSelectedSceneId(data.scene.id);
+      setCodeDraft(data.scene.codeSnapshot || JSON.stringify(data.scene.sceneSpec, null, 2));
+      setNotice(`Added ${data.scene.engineType} scene.`);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not add scene.");
+    } finally {
+      setAddingScene(false);
+    }
+  };
+
+  const handleSaveCode = async () => {
+    if (!selectedScene) return;
+    setError(null);
+    setNotice(null);
+
+    let parsedSpec: Record<string, unknown> | undefined;
+    try {
+      const maybeObject: unknown = JSON.parse(codeDraft);
+      if (typeof maybeObject !== "object" || maybeObject === null || Array.isArray(maybeObject)) {
+        setError("SceneSpec must be a JSON object.");
+        return;
+      }
+      parsedSpec = maybeObject as Record<string, unknown>;
+    } catch {
+      setError("Invalid JSON syntax. Fix the highlighted error before saving.");
+      return;
+    }
+
+    setSavingCode(true);
+    try {
+      const data = await apiRequest<{ scene: Scene; durationMs: number }>(
+        `/api/scenes/${selectedScene.id}`,
+        {
+          method: "PATCH",
+          body: {
+            codeSnapshot: codeDraft,
+            sceneSpec: parsedSpec,
+          },
+        },
+      );
+      setScenes((prev) => prev.map((s) => (s.id === data.scene.id ? data.scene : s)));
+      setProject((prev) => (prev ? { ...prev, durationMs: data.durationMs } : prev));
+      setCodeDraft(data.scene.codeSnapshot);
+      setNotice(`Saved SceneSpec v${data.scene.codeVersion}.`);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not save SceneSpec.");
+    } finally {
+      setSavingCode(false);
+    }
+  };
+
+  const activePreviewScene = useMemo(
+    () => (scenes.length > 0 ? findSceneAtTime(scenes, currentTimeMs) : null),
+    [scenes, currentTimeMs],
+  );
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-studio-bg text-zinc-400">
+        <p className="font-mono text-sm">Loading Creative Studio…</p>
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-studio-bg p-6 text-center">
+        <p className="text-sm text-red-300">{error ?? "Project not found."}</p>
+        <Link href="/dashboard" className="font-mono text-xs text-studio-accent hover:underline">
+          ← Back to Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen min-h-[640px] flex-col overflow-hidden bg-studio-bg text-zinc-100">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-studio-border bg-studio-panel px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href={`/projects/${project.id}`}
+            className="font-mono text-xs text-zinc-400 hover:text-zinc-200"
+          >
+            ← Project
+          </Link>
+          <span className="truncate text-sm font-semibold text-white">{project.title}</span>
+          {isCodeDirty && (
+            <span className="rounded bg-amber-950/60 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+              Unsaved
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400">
+          <span className="hidden sm:inline">
+            {project.resolution.width}×{project.resolution.height} • {project.fps} FPS
+          </span>
+          <span className="rounded border border-studio-border bg-zinc-950 px-2 py-0.5 text-[10px] text-zinc-500">
+            Export (M14)
+          </span>
+        </div>
+      </header>
+
+      {(error || notice) && (
+        <div
+          className={`shrink-0 border-b border-studio-border px-4 py-1.5 text-xs ${
+            error ? "bg-red-950/60 text-red-200" : "bg-emerald-950/50 text-emerald-200"
+          }`}
+        >
+          {error ?? notice}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <StudioNavRail />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
+            <PromptScenePanel
+              prompt={prompt}
+              onPromptChange={setPrompt}
+              mood={mood}
+              onMoodChange={setMood}
+              scenes={scenes}
+              selectedSceneId={selectedSceneId}
+              onSelectScene={handleSelectScene}
+              newEngine={newEngine}
+              onNewEngineChange={setNewEngine}
+              newDurationMs={newDurationMs}
+              onNewDurationMsChange={setNewDurationMs}
+              onAddScene={() => void handleAddScene()}
+              addingScene={addingScene}
+            />
+            <CodeEditorPanel
+              scene={selectedScene}
+              code={codeDraft}
+              readOnly={readOnly}
+              onToggleReadOnly={() => setReadOnly((prev) => !prev)}
+              onCodeChange={setCodeDraft}
+              isDirty={isCodeDirty}
+              saving={savingCode}
+              onSave={() => void handleSaveCode()}
+              onReset={() => setCodeDraft(savedCode)}
+            />
+            <PreviewViewport
+              activeScene={activePreviewScene ?? selectedScene}
+              width={project.resolution.width}
+              height={project.resolution.height}
+              fps={project.fps}
+              currentTimeMs={currentTimeMs}
+              totalDurationMs={totalDurationMs}
+              isPlaying={isPlaying}
+              onTogglePlay={() => {
+                if (totalDurationMs <= 0) return;
+                if (currentTimeMs >= totalDurationMs) setCurrentTimeMs(0);
+                setIsPlaying((prev) => !prev);
+              }}
+              onRestart={() => {
+                setIsPlaying(false);
+                setCurrentTimeMs(0);
+              }}
+              onSeek={(ms) => {
+                setIsPlaying(false);
+                setCurrentTimeMs(Math.max(0, Math.min(ms, totalDurationMs)));
+              }}
+            />
+          </div>
+
+          <TimelineShell
+            scenes={scenes}
+            selectedSceneId={selectedSceneId}
+            totalDurationMs={totalDurationMs}
+            currentTimeMs={currentTimeMs}
+            onSelectScene={handleSelectScene}
+            onSeek={(ms) => {
+              setIsPlaying(false);
+              setCurrentTimeMs(Math.max(0, Math.min(ms, totalDurationMs)));
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <ProtectedRoute>
+      <StudioWorkspaceContent />
+    </ProtectedRoute>
+  );
+}
