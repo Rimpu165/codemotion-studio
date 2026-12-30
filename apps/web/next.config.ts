@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
     "@codemotion/shared",
     "@codemotion/scene-schema",
     "@codemotion/animation-core",
+    "@codemotion/engine-ascii",
   ],
 };
 
