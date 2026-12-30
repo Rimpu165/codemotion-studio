@@ -22,6 +22,7 @@ interface PreviewViewportProps {
   onTogglePlay: () => void;
   onRestart: () => void;
   onSeek: (timeMs: number) => void;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
 export function PreviewViewport({
@@ -37,6 +38,7 @@ export function PreviewViewport({
   onTogglePlay,
   onRestart,
   onSeek,
+  onCanvasReady,
 }: PreviewViewportProps) {
   const [zoom, setZoom] = useState<ZoomMode>("fit");
   const [showSafeArea, setShowSafeArea] = useState(true);
@@ -163,7 +165,10 @@ export function PreviewViewport({
           {/* Key by engineType so switching 2D <-> WebGL mounts a fresh canvas element. */}
           <canvas
             key={activeScene?.engineType ?? "empty"}
-            ref={canvasRef}
+            ref={(node) => {
+              canvasRef.current = node;
+              onCanvasReady?.(node);
+            }}
             className={`h-full w-full object-contain ${hasLiveRenderer ? "block" : "hidden"}`}
           />
 
