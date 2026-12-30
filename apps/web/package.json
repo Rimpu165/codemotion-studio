@@ -11,6 +11,9 @@
     "clean": "node -e \"require('fs').rmSync('.next', { recursive: true, force: true })\""
   },
   "dependencies": {
+    "@codemotion/animation-core": "0.1.0",
+    "@codemotion/engine-ascii": "0.1.0",
+    "@codemotion/scene-schema": "0.1.0",
     "@codemotion/shared": "0.1.0",
     "@monaco-editor/react": "^4.7.0",
     "next": "^15.1.6",

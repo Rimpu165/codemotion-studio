@@ -1,15 +1,19 @@
 "use client";
 
+import { EngineRegistry, ScenePlayer, formatTimecode, type PreviewQuality } from "@codemotion/animation-core";
+import { createAsciiRenderer } from "@codemotion/engine-ascii";
 import type { Scene } from "@codemotion/shared";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type ZoomMode = "fit" | "50" | "75" | "100";
 
 interface PreviewViewportProps {
   activeScene: Scene | null;
+  sceneOffsetMs?: number;
   width: number;
   height: number;
   fps: number;
+  quality?: PreviewQuality;
   currentTimeMs: number;
   totalDurationMs: number;
   isPlaying: boolean;
@@ -18,20 +22,13 @@ interface PreviewViewportProps {
   onSeek: (timeMs: number) => void;
 }
 
-function formatClock(ms: number): string {
-  const safe = Math.max(0, ms);
-  const totalSeconds = Math.floor(safe / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  const tenths = Math.floor((safe % 1000) / 100);
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
-}
-
 export function PreviewViewport({
   activeScene,
+  sceneOffsetMs = 0,
   width,
   height,
   fps,
+  quality = "medium",
   currentTimeMs,
   totalDurationMs,
   isPlaying,
@@ -41,6 +38,71 @@ export function PreviewViewport({
 }: PreviewViewportProps) {
   const [zoom, setZoom] = useState<ZoomMode>("fit");
   const [showSafeArea, setShowSafeArea] = useState(true);
+  const [renderError, setRenderError] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const playerRef = useRef<ScenePlayer | null>(null);
+
+  const registry = useMemo(() => {
+    const reg = new EngineRegistry();
+    reg.register("ascii", createAsciiRenderer);
+    return reg;
+  }, []);
+
+  const hasLiveRenderer = Boolean(activeScene && registry.has(activeScene.engineType));
+
+  // Load renderer when active scene or spec changes, always disposing previous renderer.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !activeScene || !registry.has(activeScene.engineType)) {
+      playerRef.current?.dispose();
+      playerRef.current = null;
+      setRenderError(null);
+      return;
+    }
+
+    const player = playerRef.current ?? new ScenePlayer(registry);
+    playerRef.current = player;
+
+    let cancelled = false;
+    setRenderError(null);
+
+    void player
+      .load(activeScene.sceneSpec, {
+        canvas,
+        width: 540,
+        height: 960,
+        quality,
+      })
+      .then(() => {
+        if (!cancelled) {
+          player.seekToTime(Math.max(0, currentTimeMs - sceneOffsetMs));
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setRenderError(err instanceof Error ? err.message : "Failed to initialize scene");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeScene?.id, activeScene?.codeVersion, activeScene?.engineType, quality, registry]);
+
+  // Clean up renderer on unmount.
+  useEffect(() => {
+    return () => {
+      playerRef.current?.dispose();
+      playerRef.current = null;
+    };
+  }, []);
+
+  // Deterministic frame seek synced to Studio clock.
+  useEffect(() => {
+    if (!hasLiveRenderer || !playerRef.current) return;
+    playerRef.current.seekToTime(Math.max(0, currentTimeMs - sceneOffsetMs));
+  }, [currentTimeMs, sceneOffsetMs, hasLiveRenderer]);
 
   const frameNumber = Math.floor((currentTimeMs / 1000) * fps);
   const totalFrames = Math.max(1, Math.floor((totalDurationMs / 1000) * fps));
@@ -93,27 +155,40 @@ export function PreviewViewport({
         <div
           className={`relative aspect-[9/16] ${frameHeightClass} overflow-hidden rounded-xl border border-studio-border bg-black shadow-2xl`}
         >
+          <canvas
+            ref={canvasRef}
+            className={`h-full w-full object-contain ${hasLiveRenderer ? "block" : "hidden"}`}
+          />
+
           {showSafeArea && (
             <div className="pointer-events-none absolute inset-x-3 bottom-16 top-10 rounded border border-dashed border-amber-400/25" />
           )}
 
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-            {activeScene ? (
-              <>
-                <span className="rounded-full border border-studio-accent/40 bg-studio-accent/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-studio-accent">
-                  engine:{activeScene.engineType}
-                </span>
-                <p className="font-mono text-xs text-zinc-300">
-                  {formatClock(currentTimeMs)} • f{frameNumber}
-                </p>
-                <p className="max-w-[180px] text-[10px] text-zinc-500">
-                  Live renderer runtime attaches in M05–M08.
-                </p>
-              </>
-            ) : (
-              <p className="font-mono text-xs text-zinc-600">No active scene</p>
-            )}
-          </div>
+          {!hasLiveRenderer && (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+              {activeScene ? (
+                <>
+                  <span className="rounded-full border border-studio-accent/40 bg-studio-accent/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-studio-accent">
+                    engine:{activeScene.engineType}
+                  </span>
+                  <p className="font-mono text-xs text-zinc-300">
+                    {formatTimecode(currentTimeMs)} • f{frameNumber}
+                  </p>
+                  <p className="max-w-[180px] text-[10px] text-zinc-500">
+                    Renderer for {activeScene.engineType} attaches in M07/M08.
+                  </p>
+                </>
+              ) : (
+                <p className="font-mono text-xs text-zinc-600">No active scene</p>
+              )}
+            </div>
+          )}
+
+          {renderError && (
+            <div className="absolute inset-x-2 bottom-2 rounded border border-red-500/40 bg-red-950/90 p-2 font-mono text-[10px] text-red-200">
+              {renderError}
+            </div>
+          )}
         </div>
       </div>
 
@@ -150,7 +225,7 @@ export function PreviewViewport({
             </button>
           </div>
           <p className="font-mono text-[11px] text-zinc-400">
-            {formatClock(currentTimeMs)} / {formatClock(totalDurationMs)} • f{frameNumber}/
+            {formatTimecode(currentTimeMs)} / {formatTimecode(totalDurationMs)} • f{frameNumber}/
             {totalFrames}
           </p>
         </div>

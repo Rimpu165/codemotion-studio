@@ -12,16 +12,18 @@ import { StudioNavRail } from "@/components/studio/StudioNavRail";
 import { TimelineShell } from "@/components/studio/TimelineShell";
 import { ApiClientError, apiRequest } from "@/lib/api";
 
-function findSceneAtTime(scenes: Scene[], timeMs: number): Scene | null {
+function findSceneAtTime(scenes: Scene[], timeMs: number): { scene: Scene | null; offsetMs: number } {
   let cursor = 0;
   for (const scene of scenes) {
     const end = cursor + scene.durationMs;
     if (timeMs >= cursor && timeMs < end) {
-      return scene;
+      return { scene, offsetMs: cursor };
     }
     cursor = end;
   }
-  return scenes[scenes.length - 1] ?? null;
+  const last = scenes[scenes.length - 1] ?? null;
+  const lastOffset = last ? Math.max(0, cursor - last.durationMs) : 0;
+  return { scene: last, offsetMs: lastOffset };
 }
 
 function StudioWorkspaceContent() {
@@ -220,8 +222,8 @@ function StudioWorkspaceContent() {
     }
   };
 
-  const activePreviewScene = useMemo(
-    () => (scenes.length > 0 ? findSceneAtTime(scenes, currentTimeMs) : null),
+  const activePreview = useMemo(
+    () => (scenes.length > 0 ? findSceneAtTime(scenes, currentTimeMs) : { scene: null, offsetMs: 0 }),
     [scenes, currentTimeMs],
   );
 
@@ -312,10 +314,12 @@ function StudioWorkspaceContent() {
               onReset={() => setCodeDraft(savedCode)}
             />
             <PreviewViewport
-              activeScene={activePreviewScene ?? selectedScene}
+              activeScene={activePreview.scene ?? selectedScene}
+              sceneOffsetMs={activePreview.offsetMs}
               width={project.resolution.width}
               height={project.resolution.height}
               fps={project.fps}
+              quality={project.settings.previewQuality}
               currentTimeMs={currentTimeMs}
               totalDurationMs={totalDurationMs}
               isPlaying={isPlaying}
