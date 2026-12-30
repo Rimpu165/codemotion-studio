@@ -20,6 +20,10 @@ const envSchema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/, "SESSION_COOKIE_NAME must be alphanumeric/_/-")
     .default("cm_session"),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  AI_PROVIDER: z.enum(["local", "openai_compatible"]).default("local"),
+  AI_API_KEY: z.string().optional(),
+  AI_BASE_URL: z.string().url().optional(),
+  AI_MODEL: z.string().min(1).max(120).default("gpt-4o-mini"),
 });
 
 export interface AppConfig {
@@ -31,6 +35,10 @@ export interface AppConfig {
   mongodbUri: string;
   sessionCookieName: string;
   sessionTtlDays: number;
+  aiProvider: "local" | "openai_compatible";
+  aiApiKey?: string;
+  aiBaseUrl?: string;
+  aiModel: string;
 }
 
 function loadConfig(): AppConfig {
@@ -54,6 +62,10 @@ function loadConfig(): AppConfig {
     mongodbUri: data.MONGODB_URI,
     sessionCookieName: data.SESSION_COOKIE_NAME,
     sessionTtlDays: data.SESSION_TTL_DAYS,
+    aiProvider: data.AI_PROVIDER,
+    aiApiKey: data.AI_API_KEY,
+    aiBaseUrl: data.AI_BASE_URL,
+    aiModel: data.AI_MODEL,
   };
 }
 

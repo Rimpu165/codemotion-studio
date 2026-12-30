@@ -5,6 +5,7 @@ import pinoHttp from "pino-http";
 import { config } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { requestIdMiddleware } from "./middleware/requestId";
+import { aiRouter } from "./routes/ai";
 import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
 import { projectsRouter } from "./routes/projects";
@@ -43,6 +44,7 @@ export function createApp(): Express {
   app.use("/api/auth", authRouter);
   app.use("/api/projects", projectsRouter);
   app.use("/api/scenes", scenesRouter);
+  app.use("/api/ai", aiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
