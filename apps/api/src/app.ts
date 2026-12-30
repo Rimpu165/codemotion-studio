@@ -4,11 +4,14 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { config } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { createRateLimiter } from "./middleware/rateLimit";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { aiRouter } from "./routes/ai";
+import { assetsRouter } from "./routes/assets";
 import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
 import { projectsRouter } from "./routes/projects";
+import { rendersRouter } from "./routes/renders";
 import { scenesRouter } from "./routes/scenes";
 import { logger } from "./utils/logger";
 
@@ -41,10 +44,20 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
   app.use("/api/health", healthRouter);
-  app.use("/api/auth", authRouter);
+  app.use(
+    "/api/auth",
+    createRateLimiter({ name: "auth", windowMs: 60_000, maxRequests: 60 }),
+    authRouter,
+  );
   app.use("/api/projects", projectsRouter);
   app.use("/api/scenes", scenesRouter);
-  app.use("/api/ai", aiRouter);
+  app.use(
+    "/api/ai",
+    createRateLimiter({ name: "ai-planner", windowMs: 60_000, maxRequests: 30 }),
+    aiRouter,
+  );
+  app.use("/api/assets", assetsRouter);
+  app.use("/api", rendersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

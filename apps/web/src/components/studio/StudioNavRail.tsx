@@ -5,7 +5,7 @@ import Link from "next/link";
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dash", title: "Dashboard", enabled: true },
   { href: "/dashboard#projects", label: "Proj", title: "Projects", enabled: true },
-  { href: "/assets", label: "Asset", title: "Assets (M16)", enabled: false },
+  { href: "/assets", label: "Asset", title: "Asset Library", enabled: true },
   { href: "/settings", label: "Set", title: "Settings", enabled: true },
 ];
 

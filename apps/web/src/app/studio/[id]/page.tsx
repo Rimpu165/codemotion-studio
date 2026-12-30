@@ -443,9 +443,27 @@ function StudioWorkspaceContent() {
           <span className="hidden sm:inline">
             {project.resolution.width}×{project.resolution.height} • {project.fps} FPS
           </span>
-          <span className="rounded border border-studio-border bg-zinc-950 px-2 py-0.5 text-[10px] text-zinc-500">
-            Export (M14)
-          </span>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!project) return;
+              setError(null);
+              try {
+                const res = await apiRequest<{ renderJob: { id: string; status: string } }>(
+                  `/api/projects/${project.id}/render`,
+                  { method: "POST", body: { preset: "final_1080x1920" } },
+                );
+                setNotice(`Render job queued (${res.renderJob.id.slice(-6)}) • ${res.renderJob.status}`);
+              } catch (err) {
+                setError(
+                  err instanceof ApiClientError ? err.message : "Could not queue render job.",
+                );
+              }
+            }}
+            className="rounded border border-studio-accent/60 bg-studio-accent/10 px-2.5 py-1 text-[10px] font-semibold text-studio-accent transition hover:bg-studio-accent/20"
+          >
+            Queue Export
+          </button>
         </div>
       </header>
 
